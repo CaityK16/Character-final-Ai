@@ -92,3 +92,21 @@
 @keyframes lower-arms{from{transform:translateY(-10%) rotate(-3deg)}to{transform:translateY(20%) rotate(4deg)}}
 .plant-target.on-desk{left:51%;top:39%;width:7%;height:15%}
 .ivy-actor-water.activity-1{left:47.8%!important}
+/* Finish watering by collecting the pot and returning it to its shelf. */
+.ivy-plant.ivy-pickup{left:50.5%;top:33.2%;transform:rotate(-7deg)}
+.ivy-plant.ivy-return,.ivy-plant.ivy-settle{left:51.1%;top:24.3%;transform:rotate(0)}
+.ivy-actor-pickup.activity-1,.ivy-actor-return.activity-1,.ivy-actor-settle.activity-1{left:44%!important;bottom:35%;width:22.5%;height:45%}
+.ivy-actor-pickup .character-pose,.ivy-actor-return .character-pose,.ivy-actor-settle .character-pose{transform:none}
+.ivy-actor-pickup .character-sprite,.ivy-actor-return .character-sprite,.ivy-actor-settle .character-sprite{background-image:var(--lifting-sprite);background-size:contain;background-position:center;background-repeat:no-repeat}
+.ivy-actor-pickup .character-pose{animation:pick-up-ivy 1.3s ease-in-out both}
+.ivy-actor-return .character-pose,.ivy-actor-settle .character-pose{animation:replace-ivy 1.3s ease-in-out both}
+@keyframes pick-up-ivy{from{transform:translateY(20%) rotate(4deg)}to{transform:translateY(4%) rotate(0)}}
+@keyframes replace-ivy{from{transform:translateY(4%) rotate(0)}to{transform:translateY(-10%) rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){.ivy-actor-pickup .character-pose,.ivy-actor-return .character-pose,.ivy-actor-settle .character-pose{animation-duration:.15s}}
+/* Supporting hands stay in front of the pot while lifting and replacing it. */
+.scene[data-ivy-phase="reach"] .ivy-plant,
+.scene[data-ivy-phase="lower"] .ivy-plant,
+.scene[data-ivy-phase="place"] .ivy-plant,
+.scene[data-ivy-phase="pickup"] .ivy-plant,
+.scene[data-ivy-phase="return"] .ivy-plant,
+.scene[data-ivy-phase="settle"] .ivy-plant{z-index:2}

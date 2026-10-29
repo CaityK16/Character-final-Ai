@@ -20,7 +20,7 @@ function Art({ name, className = "", style }: { name: string; className?: string
 export default function Home() {
   const [room, setRoom] = useState<Room>("bedroom");
   const [activity, setActivity] = useState<number | null>(null);
-  const [ivyPhase, setIvyPhase] = useState<"idle" | "reach" | "lower" | "place" | "water">("idle");
+  const [ivyPhase, setIvyPhase] = useState<"idle" | "reach" | "lower" | "place" | "water" | "pickup" | "return" | "settle">("idle");
   const [ivyOnDesk, setIvyOnDesk] = useState(false);
   const pendingArrival = useRef<(() => void) | null>(null);
   const changingRoom = useRef(false);
@@ -40,6 +40,7 @@ export default function Home() {
     pendingArrival.current = null;
     setActivity(null);
     setIvyPhase("idle");
+    setIvyOnDesk(false);
     const target = Math.max(15, Math.min(85, next));
     if (Math.abs(target - positionRef.current) > 0.01) {
       setFacing(target < positionRef.current ? "left" : "right");
@@ -91,7 +92,7 @@ export default function Home() {
     window.addEventListener("keydown", move); return () => window.removeEventListener("keydown", move);
   }, [moveTo]);
   useEffect(() => {
-    if (ivyPhase === "idle" || ivyPhase === "water") return;
+    if (ivyPhase === "idle") return;
     const timer = window.setTimeout(() => {
       if (ivyPhase === "reach") {
         setIvyPhase("lower");
@@ -100,12 +101,27 @@ export default function Home() {
         setIvyPhase("place");
         setIvyOnDesk(true);
         setMessage("Right here on the table. A perfect spot for a drink.");
-      } else {
+      } else if (ivyPhase === "place") {
         setIvyPhase("water");
         setMessage(spots[1].text);
+      } else if (ivyPhase === "water") {
         setDone((d) => d.includes(1) ? d : [...d, 1]);
+        setIvyPhase("pickup");
+        setMessage("All watered! Let’s put you back in your sunny spot.");
+      } else if (ivyPhase === "pickup") {
+        setIvyPhase("return");
+        setIvyOnDesk(false);
+        setMessage("Up you go, nice and gently…");
+      } else if (ivyPhase === "return") {
+        setIvyPhase("settle");
+        setMessage("Back on the shelf, happy and hydrated.");
+      } else {
+        setIvyPhase("idle");
+        setActivity(null);
+        setActive(null);
+        setMessage("There you go, little ivy. What shall we do next?");
       }
-    }, ivyPhase === "place" ? 850 : 1300);
+    }, ivyPhase === "water" ? 3200 : ivyPhase === "place" || ivyPhase === "settle" ? 850 : 1300);
     return () => window.clearTimeout(timer);
   }, [ivyPhase]);
   // At center, pause briefly in the front pose before the camera approach.
@@ -123,9 +139,9 @@ export default function Home() {
     const arrive = () => {
       setActivity(spot.task);
       if (spot.task === 1) {
-        setIvyPhase(ivyOnDesk ? "water" : "reach");
-        setMessage(ivyOnDesk ? spot.text : "Let me lift you off the shelf first, little ivy.");
-        if (ivyOnDesk) setDone((d) => d.includes(1) ? d : [...d, 1]);
+        setIvyPhase("reach");
+        setMessage("Let me lift you off the shelf first, little ivy.");
+
       } else {
         setMessage(spot.text);
         setDone((d) => d.includes(spot.task) ? d : [...d, spot.task]);
@@ -169,7 +185,7 @@ export default function Home() {
   }
   const activityLabels = ["reading in the armchair", "watering the ivy", "lying on the bed", "looking out of the window"];
   return (
-    <main className="home-app" style={{"--character-sheet": `url("${base}/assets/caitlyn-poses.png")`, "--activity-sheet": `url("${base}/assets/caitlyn-activities.png")`, "--lifting-sprite": `url("${base}/assets/caitlyn-lifting.png")`} as React.CSSProperties}>
+    <main className="home-app" style={{"--character-sheet": `url("${base}/assets/caitlyn-poses.png")`, "--activity-sheet": `url("${base}/assets/caitlyn-activities.png")`, "--lifting-sprite": `url("${base}/assets/caitlyn-lifting-v3.png")`} as React.CSSProperties}>
       <header className="topbar">
         <a className="brand" href={base + "/"} aria-label="Little Home home"><span className="brand-icon">⌂</span><span>little home<span className="brand-dot">✿</span></span></a>
         <div className="header-note">a little world, all your own</div>
@@ -183,7 +199,7 @@ export default function Home() {
             <Art name={room} className="room-background" />
             {room === "bedroom" && <>
               <div className="furniture lights"><Art name="lights" /></div><div className="furniture shelf"><Art name="shelf-clean" /></div>
-              <div className={`ivy-plant ${ivyOnDesk ? "on-desk" : "on-shelf"} ivy-${ivyPhase}`} role="img" aria-label={`Ivy ${ivyPhase === "lower" ? "being carried down" : ivyOnDesk ? "on the bedside table" : "on the shelf"}`}><Art name="ivy-pot" /></div><div className="furniture rug"><Art name="rug" /></div><div className="furniture chair"><Art name="chair" /></div><div className="furniture nightstand"><Art name="nightstand" /></div><div className="furniture bed"><Art name="bed" /></div><div className="furniture candle"><Art name="candle" /></div><button className="furniture lamp" aria-label="Turn bedside lamp on or off" onClick={(e) => {e.stopPropagation(); setNight(!night); setMessage(night ? "Let the sunshine in!" : "A soft glow for a cozy evening.");}}><Art name="lamp" /></button>
+              <div className={`ivy-plant ${ivyOnDesk ? "on-desk" : "on-shelf"} ivy-${ivyPhase}`} role="img" aria-label={`Ivy ${ivyPhase === "return" ? "being lifted back to the shelf" : ivyPhase === "lower" ? "being carried down" : ivyOnDesk ? "on the bedside table" : "on the shelf"}`}><Art name="ivy-pot" /></div><div className="furniture rug"><Art name="rug" /></div><div className="furniture chair"><Art name="chair" /></div><div className="furniture nightstand"><Art name="nightstand" /></div><div className="furniture bed"><Art name="bed" /></div><div className="furniture candle"><Art name="candle" /></div><button className="furniture lamp" aria-label="Turn bedside lamp on or off" onClick={(e) => {e.stopPropagation(); setNight(!night); setMessage(night ? "Let the sunshine in!" : "A soft glow for a cozy evening.");}}><Art name="lamp" /></button>
               <button className="object-target bed-target" aria-label="Rest on the bed" onClick={(e) => { e.stopPropagation(); interact(spots[2]); }} />
               <button className="object-target chair-target" aria-label="Sit and read in the armchair" onClick={(e) => { e.stopPropagation(); interact(spots[0]); }} />
               <button className={`object-target plant-target ${ivyOnDesk ? "on-desk" : ""}`} aria-label={ivyOnDesk ? "Water the ivy on the table" : "Water the shelf plant"} onClick={(e) => { e.stopPropagation(); interact(spots[1]); }} />
@@ -191,8 +207,15 @@ export default function Home() {
               {spots.map((s, i) => <button key={s.name} data-task={s.task} className={`hotspot ${hints ? "visible" : ""} ${done.includes(i) ? "complete" : ""}`} style={{left: `${s.task === 1 && ivyOnDesk ? 55 : s.x}%`, top: `${s.task === 1 && ivyOnDesk ? 44 : s.y}%`}} onClick={(e) => { e.stopPropagation(); interact(s); }} aria-label={s.name}><span>{done.includes(i) ? "✓" : "+"}</span><span className="spot-label">{s.name}</span></button>)}
             </>}
             {room === "kitchen" && <button className={`hotspot ${hints ? "visible" : ""}`} style={{left:"79%",top:"30%"}} aria-label="Enjoy the sunshine" onClick={(e) => {e.stopPropagation(); interact(spots[3]);}}><span>+</span><span className="spot-label">Enjoy the sunshine</span></button>}
-            <div ref={characterRef} className={`character ${walking ? "walking" : "idle"} facing-${facing} ${activity !== null ? `activity activity-${activity}` : ""} ${room === "kitchen" ? "in-kitchen" : ""} ivy-actor-${ivyPhase}`} data-facing={activity === 3 ? "back" : walking ? facing : "front"} data-activity={activity === null ? "none" : activityLabels[activity]} style={{left:`${position}%`}}><div className="character-pose"><div className="character-sprite" role="img" aria-label={`Caitlyn ${activity === 1 && ivyPhase !== "water" ? `${ivyPhase === "reach" ? "reaching for" : ivyPhase === "lower" ? "lowering" : "placing"} the ivy` : activity !== null ? activityLabels[activity] : walking ? `walking ${facing}` : "standing"}`} /></div><span className="character-shadow" />{activity === 2 && <span className="sleep-bubbles" aria-hidden="true">z<span>z</span><span>z</span></span>}{activity === 1 && ivyPhase === "water" && <span className="water-drops" aria-hidden="true">⋮</span>}</div>
-            {activity !== null && (activity !== 1 || ivyPhase === "water") && <button className="finish-activity" onClick={(e) => { e.stopPropagation(); moveTo(positionRef.current); setMessage("That was lovely. What shall we do next?"); setActive(null); }}> {activity === 2 ? "Wake up" : "All done"} ↗</button>}
+            <div ref={characterRef} className={`character ${walking ? "walking" : "idle"} facing-${facing} ${activity !== null ? `activity activity-${activity}` : ""} ${room === "kitchen" ? "in-kitchen" : ""} ivy-actor-${ivyPhase}`} data-facing={activity === 3 ? "back" : walking ? facing : "front"} data-activity={activity === null ? "none" : activityLabels[activity]} style={{left:`${position}%`}}><div className="character-pose"><div className="character-sprite" role="img" aria-label={`Caitlyn ${activity === 1 && ivyPhase !== "water" ? `${ivyPhase === "reach" ? "reaching for" : ivyPhase === "lower" ? "lowering" : ivyPhase === "pickup" ? "picking up" : ivyPhase === "return" || ivyPhase === "settle" ? "returning" : "placing"} the ivy` : activity !== null ? activityLabels[activity] : walking ? `walking ${facing}` : "standing"}`} /></div><span className="character-shadow" />{activity === 2 && <span className="sleep-bubbles" aria-hidden="true">z<span>z</span><span>z</span></span>}{activity === 1 && ivyPhase === "water" && <span className="water-drops" aria-hidden="true">⋮</span>}</div>
+            {activity !== null && (activity !== 1 || ivyPhase === "water") && <button className="finish-activity" onClick={(e) => { e.stopPropagation();
+              if (activity === 1) {
+                setDone((d) => d.includes(1) ? d : [...d, 1]);
+                setIvyPhase("pickup");
+                setMessage("All watered! Let’s put you back on the shelf.");
+              } else {
+                moveTo(positionRef.current); setMessage("That was lovely. What shall we do next?"); setActive(null);
+              } }}> {activity === 2 ? "Wake up" : "All done"} ↗</button>}
             <div className="scene-location">⌂ &nbsp; CAITLYN’S HOME</div><button className="next-room" onClick={(e) => {e.stopPropagation(); changeRoom(room === "bedroom" ? "kitchen" : "bedroom");}}>{room === "bedroom" ? "Kitchen" : "Bedroom"} <span>→</span></button>
           </div>
           <div className="dialogue"><div className="portrait"><div className="portrait-sprite" /></div><div className="dialogue-copy"><div className="speaker">CAITLYN <span>{active ? "a little moment of joy" : "feeling right at home"}</span></div><p aria-live="polite">{message}</p></div><span className="dialogue-flower">✿</span></div>
