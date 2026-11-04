@@ -49,11 +49,11 @@
 .camera-body .character-sprite{background-position:0 0}
 .transition-caption{position:absolute;left:0;right:0;bottom:8%;text-align:center;font:italic 18px Georgia;color:#fff9ed;text-shadow:0 1px 8px #35242d;animation:caption-fade 1.65s both;pointer-events:none}
 .approach .transition-veil{animation:veil-close 1.65s both}
-.reveal .camera-character{animation:camera-reveal .75s ease-out both}
+.reveal .camera-character{animation:camera-reveal 2.2s cubic-bezier(.15,.6,.35,1) both}
 .reveal .transition-veil{animation:veil-open .75s both}
 .reveal .transition-caption{display:none}
 @keyframes camera-approach{0%{left:var(--start-x);top:var(--start-y);transform:translateX(-50%) scale(1)}30%{left:50%;top:45%;transform:translate(-50%,-30%) scale(1.6)}100%{left:50%;top:50%;transform:translate(-50%,-30%) scale(var(--camera-zoom))}}
-@keyframes camera-reveal{0%{left:50%;top:50%;transform:translate(-50%,-30%) scale(var(--camera-zoom));opacity:1}100%{left:50%;top:60%;transform:translate(-50%,-30%) scale(.75);opacity:0}}
+
 @keyframes camera-footsteps{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-2%) rotate(1deg)}}
 @keyframes veil-close{0%,55%{opacity:0}100%{opacity:1}}
 @keyframes veil-open{from{opacity:1}to{opacity:0}}
@@ -69,7 +69,7 @@
 .turn .transition-caption{animation:none}
 .camera-character{transform-origin:50% 30%;animation:camera-approach 2.1s cubic-bezier(.4,.05,.65,.85) both}
 @keyframes camera-approach{0%{left:var(--start-x);top:var(--start-y);transform:translateX(-50%) scale(1)}100%{left:50%;top:calc(50% - var(--face-y));transform:translateX(-50%) scale(var(--camera-zoom))}}
-@keyframes camera-reveal{0%{left:50%;top:calc(50% - var(--face-y));transform:translateX(-50%) scale(var(--camera-zoom));opacity:1}100%{left:var(--start-x);top:var(--start-y);transform:translateX(-50%) scale(1);opacity:0}}
+
 .approach .transition-veil{animation:veil-close 2.1s both}
 .approach .transition-caption{animation:caption-fade 2.1s both}
 /* The plant is its own object, carried from shelf height to the table. */
@@ -110,3 +110,83 @@
 .scene[data-ivy-phase="pickup"] .ivy-plant,
 .scene[data-ivy-phase="return"] .ivy-plant,
 .scene[data-ivy-phase="settle"] .ivy-plant{z-index:2}
+/* Figma Kitchen frame: all furnishings scale with the room canvas. */
+.kitchen-artwork{position:absolute;inset:0;pointer-events:none}
+.kitchen-layer{position:absolute;overflow:hidden;pointer-events:none}
+
+/* Arrival: turn from front through side to back, then walk into the room. */
+.reveal .camera-body .character-sprite{background-position:100% 0;animation:arrival-turn .4s steps(1,end) both}
+.reveal .camera-body{animation:camera-footsteps .28s ease-in-out infinite}
+@keyframes arrival-turn{0%{background-position:0% 0}40%{background-position:33.333333% 0}80%,100%{background-position:100% 0}}
+@keyframes camera-reveal{
+  0%{left:50%;top:calc(50% - var(--face-y));transform:translateX(-50%) scale(var(--camera-zoom));opacity:1}
+  18%{left:var(--start-x);top:calc(var(--start-y) + var(--actor-height) * .25);transform:translateX(-50%) scale(2.5);opacity:1}
+  100%{left:var(--start-x);top:var(--start-y);transform:translateX(-50%) scale(1);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.reveal .camera-character{animation-duration:.15s}.reveal .camera-body{animation:none}.reveal .camera-body .character-sprite{animation:none;background-position:100% 0}}
+/* Kitchen activities start after Caitlyn reaches the selected appliance. */
+.kitchen-target-stove{left:42%;top:48%;width:17%;height:27%}
+.kitchen-target-sink{left:70%;top:44%;width:17%;height:28%}
+.kitchen-target-fridge{left:0;top:29%;width:22%;height:63%}
+.character.using-stove,.character.using-sink{width:17%;height:34%;bottom:11%}
+.using-stove .character-sprite,.using-sink .character-sprite{background-position:100% 0;animation:kitchen-work .8s ease-in-out infinite}
+.character.using-fridge{width:18%;height:36%;bottom:9%}
+.using-fridge .character-sprite{background-position:33.333333% 0}
+.using-fridge .character-pose{transform:scaleX(-1)}
+@keyframes kitchen-work{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg) translateY(-1%)}}
+.stove-steam{position:absolute;left:45.5%;top:40%;width:5%;height:12%;z-index:2}
+.stove-steam>span{position:absolute;bottom:20%;left:35%;height:65%;width:16%;border-radius:50%;background:linear-gradient(0deg,#fff9e4bb,transparent);filter:blur(1px);animation:kettle-steam 1.7s ease-out infinite}
+.stove-steam>span:nth-child(2){left:65%;animation-delay:.5s}.stove-steam>span:nth-child(3){left:5%;animation-delay:1s}
+.burner-glow{position:absolute;bottom:-6%;left:-10%;width:110%;height:13%;background:#ffb94788;border-radius:50%;filter:blur(4px);animation:burner-warm 1s ease-in-out infinite}
+@keyframes kettle-steam{from{transform:translateY(12%) scaleX(.7);opacity:.8}to{transform:translateY(-75%) scaleX(1.6);opacity:0}}
+@keyframes burner-warm{50%{opacity:.5}}
+.sink-effect{position:absolute;left:74%;top:44%;width:10%;height:15%;z-index:2}
+.tap-water{position:absolute;left:19%;top:0;width:4%;height:47%;background:repeating-linear-gradient(0deg,#d0f4ffbb 0 5px,#ffffffdd 6px 8px);border-radius:4px;animation:tap-flow .35s linear infinite}
+@keyframes tap-flow{to{background-position:0 8px}}
+.soap-bubble{position:absolute;width:14%;aspect-ratio:1;border:1px solid #e5fbff;background:#b2e4ed99;border-radius:50%;box-shadow:inset 1px 1px #fff;animation:soap-rise 1.8s ease-in-out infinite}
+.b1{left:9%;top:40%}.b2{left:30%;top:51%;animation-delay:.5s}.b3{left:55%;top:42%;animation-delay:.9s}.b4{left:42%;top:62%;animation-delay:1.3s}
+@keyframes soap-rise{0%{transform:translateY(0) scale(.6);opacity:0}30%{opacity:1}100%{transform:translateY(-90%) scale(1.2);opacity:0}}
+.open-fridge{position:absolute;left:0;top:28.5417%;width:22.5694%;height:65.3125%;perspective:800px;z-index:1}
+.fridge-inside{position:absolute;left:3%;top:7%;width:90%;height:43%;background:#dfebce;border:3px solid #bba77b;border-radius:13% 15% 8% 8%;box-shadow:inset 0 0 15px #716b3f88;display:flex;flex-direction:column;justify-content:space-evenly;overflow:hidden}
+.fridge-inside>span{display:block;border-bottom:2px solid #faf8df;text-align:center;font-size:clamp(8px,1.8vw,24px);padding:2%}
+.fridge-door{position:absolute;inset:0 0 auto;height:53%;overflow:hidden;transform-origin:100% 50%;animation:fridge-open .65s ease-out both;backface-visibility:hidden}
+.fridge-door img{position:absolute;top:0;left:-26.15%;width:126.15%;height:188.55%;max-width:none}
+@keyframes fridge-open{from{transform:rotateY(0)}to{transform:rotateY(-68deg)}}
+@media(prefers-reduced-motion:reduce){.using-stove .character-sprite,.using-sink .character-sprite,.stove-steam>span,.burner-glow,.tap-water,.soap-bubble{animation:none}.fridge-door{animation:none;transform:rotateY(-68deg)}}
+.scene[data-kitchen-action="stove"] .kitchen-hint-stove,.scene[data-kitchen-action="sink"] .kitchen-hint-sink,.scene[data-kitchen-action="fridge"] .kitchen-hint-fridge{visibility:hidden;pointer-events:none}
+.moments-panel .moments-reset{margin-top:8px;font-size:10px;color:var(--sage)}
+.moments-reset span{font-variant-numeric:tabular-nums}
+/* Dialogue choices let the player direct Caitlyn’s next activity. */
+.dialogue-choices{padding:23px;background:#fbf7ef;border-bottom:1px solid var(--line)}
+.choices-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}
+.choices-heading .eyebrow{font-size:8px;letter-spacing:1.6px;color:#93806b}
+.choices-heading h2{font:23px/1.2 Georgia,serif;margin:7px 0 0;color:var(--wine)}
+.choices-flower{font-size:29px;color:#c3aa93}
+.choices-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice-card{display:flex;align-items:center;gap:11px;padding:14px 12px;border:1px solid #e1d7c8;background:var(--paper);border-radius:9px;text-align:left;min-height:72px;transition:background .2s,border-color .2s,transform .2s}
+.choice-card:hover:not(:disabled){border-color:#a57c86;background:#f4ebe6;transform:translateY(-2px)}
+.choice-card.chosen{background:#eeeede;border-color:#9ba47e}
+.choice-number{flex-shrink:0;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;border:1px solid #dbd0be;color:#967c63;font:12px Georgia,serif}
+.chosen .choice-number{background:var(--sage);border-color:var(--sage);color:white}
+.choice-copy{display:flex;flex:1;flex-direction:column;gap:5px}
+.choice-title{font:15px/1.2 Georgia,serif;color:var(--ink)}
+.choice-detail{font-size:10px;line-height:1.4;color:var(--muted)}
+.choice-icon{font-size:21px;color:#a08b6f}
+.choice-followups{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:17px}
+.choice-followups button{font-size:11px;padding:7px 0;text-align:left;line-height:1.5}
+.choice-followups button span{margin-left:7px}.choice-room{color:var(--wine);margin-left:auto}.choice-finish{color:#7c855f}
+.choice-card:disabled,.choice-followups button:disabled{cursor:default;opacity:.5}
+@media(max-width:760px){.dialogue-choices{padding:18px 15px}.choices-heading h2{font-size:21px}.choices-heading .eyebrow{font-size:7px;letter-spacing:1.1px}.choices-grid{gap:8px}.choice-card{gap:8px;padding:12px 9px;min-height:85px}.choice-number{width:21px;height:21px;font-size:11px}.choice-title{font-size:14px}.choice-detail{font-size:9px}.choice-icon{display:none}.choice-followups{gap:4px;margin-top:12px}.choice-followups button{font-size:10px}}
+@media(max-width:360px){.choices-grid{grid-template-columns:1fr}.choice-card{min-height:65px}}
+/* Brief view through either room’s window, using the player’s forest photo. */
+.outside-view{position:fixed;inset:0;z-index:200;background:#24351d;visibility:hidden;pointer-events:none}
+.outside-view.is-visible{visibility:visible;pointer-events:auto}
+.outside-view img{object-fit:cover;object-position:center}
+/* After cooking, face the player and enjoy the meal before returning to idle. */
+.character.meal-turn,.character.meal-eat{width:20%;height:40%;bottom:8%;transition:bottom .45s ease,width .45s ease,height .45s ease}
+.meal-turn .character-sprite{animation:meal-face-camera .45s steps(1,end) both}
+@keyframes meal-face-camera{0%{background-position:100% 0}40%{background-position:33.333333% 0}80%,100%{background-position:0 0}}
+.meal-eat .character-sprite{background-image:var(--eating-sheet);background-size:200% 100%;background-position:0 0;animation:take-a-bite 1.35s steps(1,end) infinite}
+@keyframes take-a-bite{0%,65%,100%{background-position:0 0}25%,55%{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){.meal-turn .character-sprite{animation:none;background-position:0 0}.meal-eat .character-sprite{animation:none;background-position:100% 0}}
+.meal-eat.character{width:26.6667%;height:40%}

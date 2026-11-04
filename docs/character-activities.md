@@ -18,3 +18,7 @@ The built-in image editor produced `shelf-clean.png` (remove just the ivy, retai
 The watering sequence now continues automatically through pickup → return to shelf → settle → idle. All done triggers pickup immediately. Cancelled activities clear their timers and restore the plant to its shelf.
 
 The foreground-hand correction uses `public/assets/caitlyn-lifting-v3.png`. Built-in image edit prompt: connect the near arm visibly to the near shoulder, extend it across the front of the chest with the palm raised right, and place it in front of the far arm; retain exactly two arms and hands, character identity, clothes and transparent background. The pot now renders behind the supporting hands during lifting and replacing, while keeping its normal table layer during watering.
+
+## Eating after cooking
+
+`public/assets/caitlyn-eating.png` was created with the built-in image editor from the character guide. Prompt: two aligned front-facing full-body frames of the same character, first holding a toasted sandwich at chest level and second raising it to her mouth for a bite; hands in front, same clothes/identity, transparent background. Cooking now advances to a short turn, a five-second eating animation using those frames, then standing. Movement and room changes cancel the sequence cleanly.

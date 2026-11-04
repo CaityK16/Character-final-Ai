@@ -3,10 +3,18 @@
 /* Local character cutouts keep opaque colors while the scene shows through only
    the transparent background. Movement uses the guide’s side-facing pose. */
 import Image from "next/image";
+import KitchenArtwork from "./kitchen-artwork";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Room = "bedroom" | "kitchen";
+type KitchenAction = "stove" | "sink" | "fridge";
+const kitchenActions = {
+  stove: { label: "Cook at the stove", x: 49, y: 55, target: 49, doing: "A little warmth, a little stirring… Something delicious is on the way!", finished: "All ready! Nothing beats a little homemade comfort." },
+  sink: { label: "Wash up at the sink", x: 78, y: 56, target: 77, doing: "Warm water and a few bubbles. Let’s get these dishes sparkling!", finished: "Sparkling clean! Even the little chores can feel good." },
+  fridge: { label: "Open the fridge", x: 12, y: 55, target: 26, doing: "Let’s see what’s in here… A fresh little snack sounds lovely.", finished: "An apple for later. Time to close the fridge and keep everything cool!" },
+};
 const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const MOMENTS_RESET_MS = 5 * 60 * 1000;
 const tasks = ["Take a little reading break", "Water your leafy friend", "Make time to rest", "Enjoy the golden hour"];
 const spots = [
   { name: "Read a book", x: 15, y: 57, px: 27, task: 0, text: "Just one more chapter… A quiet corner and a good book are all I need." },
@@ -18,7 +26,13 @@ function Art({ name, className = "", style }: { name: string; className?: string
   return <Image src={`${base}/assets/${name}.png`} alt="" fill unoptimized draggable={false} className={className} style={style} />;
 }
 export default function Home() {
+  const [outsideView, setOutsideView] = useState(false);
+  const [outsideLoaded, setOutsideLoaded] = useState(false);
+  const outsideViewRef = useRef(false);
   const [room, setRoom] = useState<Room>("bedroom");
+  const [kitchenAction, setKitchenAction] = useState<KitchenAction | null>(null);
+  const [mealPhase, setMealPhase] = useState<"idle" | "turn" | "eat">("idle");
+  const [kitchenReady, setKitchenReady] = useState(false);
   const [activity, setActivity] = useState<number | null>(null);
   const [ivyPhase, setIvyPhase] = useState<"idle" | "reach" | "lower" | "place" | "water" | "pickup" | "return" | "settle">("idle");
   const [ivyOnDesk, setIvyOnDesk] = useState(false);
@@ -36,9 +50,12 @@ export default function Home() {
   const [facing, setFacing] = useState<"left" | "right">("right");
   const walking = Math.abs(destination - position) > 0.01;
   const moveTo = useCallback((next: number) => {
-    if (changingRoom.current) return;
+    if (changingRoom.current || outsideViewRef.current) return;
     pendingArrival.current = null;
     setActivity(null);
+    setKitchenAction(null);
+    setKitchenReady(false);
+    setMealPhase("idle");
     setIvyPhase("idle");
     setIvyOnDesk(false);
     const target = Math.max(15, Math.min(85, next));
@@ -75,14 +92,56 @@ export default function Home() {
   const [help, setHelp] = useState(false);
   const [night, setNight] = useState(false);
   const [ready, setReady] = useState(false);
+  const [resetAt, setResetAt] = useState(0);
+  const resetAtRef = useRef(0);
+  const [secondsUntilReset, setSecondsUntilReset] = useState(300);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-    try { const saved = JSON.parse(localStorage.getItem("caitlyn-home") || "[]"); if (Array.isArray(saved)) setDone(saved.filter((n) => Number.isInteger(n) && n >= 0 && n < 4)); } catch { /* Start fresh if stored data is unavailable. */ }
-    setReady(true);
+      const now = Date.now();
+      let nextReset = now + MOMENTS_RESET_MS;
+      try {
+        const saved = JSON.parse(localStorage.getItem("caitlyn-home") || "null");
+        // Migrate the original checklist storage into a timed cycle.
+        const items = Array.isArray(saved) ? saved : saved?.done;
+        if (saved && !Array.isArray(saved) && Number.isFinite(saved.resetAt) && saved.resetAt > now && saved.resetAt <= now + MOMENTS_RESET_MS) {
+          nextReset = saved.resetAt;
+        }
+        const expired = saved && !Array.isArray(saved) && (!Number.isFinite(saved.resetAt) || saved.resetAt <= now);
+        if (!expired && Array.isArray(items)) setDone([...new Set(items.filter((n) => Number.isInteger(n) && n >= 0 && n < 4))]);
+      } catch { /* Start a fresh cycle when storage is unavailable. */ }
+      resetAtRef.current = nextReset;
+      setResetAt(nextReset);
+      setSecondsUntilReset(Math.ceil((nextReset - now) / 1000));
+      setReady(true);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-  useEffect(() => { if (ready) { try { localStorage.setItem("caitlyn-home", JSON.stringify(done)); } catch { /* The game also works without storage. */ } } }, [done, ready]);
+  useEffect(() => {
+    if (!ready) return;
+    try { localStorage.setItem("caitlyn-home", JSON.stringify({ done, resetAt })); } catch { /* The game also works without storage. */ }
+  }, [done, ready, resetAt]);
+  useEffect(() => {
+    if (!ready) return;
+    function tick() {
+      const now = Date.now();
+      if (now >= resetAtRef.current) {
+        const elapsedCycles = Math.floor((now - resetAtRef.current) / MOMENTS_RESET_MS) + 1;
+        resetAtRef.current += elapsedCycles * MOMENTS_RESET_MS;
+        setResetAt(resetAtRef.current);
+        setDone([]);
+      }
+      setSecondsUntilReset(Math.max(0, Math.ceil((resetAtRef.current - now) / 1000)));
+    }
+    const interval = window.setInterval(tick, 1000);
+    // Browsers can suspend timers in the background; catch up on return.
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, [ready]);
   useEffect(() => {
     function move(e: KeyboardEvent) {
       if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); moveTo(destinationRef.current - 4); }
@@ -130,14 +189,70 @@ export default function Home() {
     const timer = window.setTimeout(() => setTransition((t) => t ? { ...t, stage: "approach" } : null), 350);
     return () => window.clearTimeout(timer);
   }, [transition?.stage]);
+  useEffect(() => {
+    if (!kitchenAction || (kitchenAction === "stove" && mealPhase !== "idle")) return;
+    const timer = window.setTimeout(() => {
+      setKitchenReady(true);
+      if (kitchenAction === "stove") {
+        setMealPhase("turn");
+        setMessage("All cooked! Let’s turn around and try a bite.");
+      } else setMessage(kitchenActions[kitchenAction].finished);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [kitchenAction, mealPhase]);
+  useEffect(() => {
+    if (mealPhase === "idle") return;
+    const timer = window.setTimeout(() => {
+      if (mealPhase === "turn") {
+        setMealPhase("eat");
+        setMessage("Mmm… a warm toasted sandwich. Let’s enjoy every little bite!");
+      } else {
+        setMealPhase("idle");
+        setKitchenAction(null);
+        setKitchenReady(false);
+        setActive(null);
+        setMessage("Yum! That was delicious. What shall we do next?");
+      }
+    }, mealPhase === "turn" ? 450 : 5400);
+    return () => window.clearTimeout(timer);
+  }, [mealPhase]);
+  useEffect(() => {
+    if (!outsideView || !outsideLoaded) return;
+    // Count the two seconds only once the supplied photo is ready to display.
+    const timer = window.setTimeout(() => {
+      outsideViewRef.current = false;
+      setOutsideView(false);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [outsideView, outsideLoaded]);
+  useEffect(() => {
+    if (!outsideView) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [outsideView]);
+  function interactKitchen(action: KitchenAction) {
+    if (changingRoom.current || outsideViewRef.current) return;
+    const item = kitchenActions[action];
+    moveTo(item.target);
+    setActive(item.label);
+    setMessage(`Let’s walk over to the ${action}…`);
+    const arrive = () => { setKitchenAction(action); setMessage(item.doing); };
+    if (Math.abs(positionRef.current - item.target) < 0.01) arrive();
+    else pendingArrival.current = arrive;
+  }
   function interact(spot: typeof spots[number]) {
-    if (changingRoom.current) return;
+    if (changingRoom.current || outsideViewRef.current) return;
     const target = room === "kitchen" ? 77 : spot.px;
     moveTo(target);
     setActive(spot.name);
     setMessage(`Let’s ${spot.name.toLowerCase()}…`);
     const arrive = () => {
       setActivity(spot.task);
+      if (spot.task === 3) {
+        outsideViewRef.current = true;
+        setOutsideView(true);
+      }
       if (spot.task === 1) {
         setIvyPhase("reach");
         setMessage("Let me lift you off the shelf first, little ivy.");
@@ -151,7 +266,7 @@ export default function Home() {
     else pendingArrival.current = arrive;
   }
   function changeRoom(next: Room) {
-    if (next === room || changingRoom.current) return;
+    if (next === room || changingRoom.current || outsideViewRef.current) return;
     // The normal side-facing walk finishes at room center before zooming.
     moveTo(50);
     setActive(null);
@@ -171,10 +286,10 @@ export default function Home() {
     if (!transition || event.target !== event.currentTarget) return;
     if (transition.stage === "approach" && event.animationName === "camera-approach") {
       setRoom(transition.next);
-      positionRef.current = 46;
-      destinationRef.current = 46;
-      setPosition(46);
-      setDestination(46);
+      positionRef.current = 50;
+      destinationRef.current = 50;
+      setPosition(50);
+      setDestination(50);
       setNight(false);
       setMessage(transition.next === "bedroom" ? "Back in my favorite little room. Let's get cozy." : "So much sunshine in here! Let's pause by the window for a moment.");
       setTransition({ ...transition, stage: "reveal" });
@@ -183,9 +298,40 @@ export default function Home() {
       setTransition(null);
     }
   }
+  function finishCurrentActivity() {
+    if (changingRoom.current || outsideViewRef.current) return;
+    if (kitchenAction === "stove" && mealPhase === "idle") {
+      setKitchenReady(true);
+      setMealPhase("turn");
+      setMessage("All cooked! Let’s turn around and try a bite.");
+      return;
+    }
+    if (activity === 1) {
+      if (ivyPhase !== "water") return;
+      setDone((d) => d.includes(1) ? d : [...d, 1]);
+      setIvyPhase("pickup");
+      setMessage("All watered! Let’s put you back on the shelf.");
+    } else {
+      const closingMessage = kitchenAction ? kitchenActions[kitchenAction].finished : "That was lovely. What shall we do next?";
+      moveTo(positionRef.current);
+      setActive(null);
+      setMessage(closingMessage);
+    }
+  }
+  const dialogueChoices = room === "bedroom" ? [
+    { id: "read", label: "Read a book", detail: "Get comfy in the reading chair", icon: "▤", selected: activity === 0, complete: done.includes(0) },
+    { id: "rest", label: "Take a little nap", detail: "Curl up on the bed", icon: "☾", selected: activity === 2, complete: done.includes(2) },
+    { id: "plant", label: "Care for the ivy", detail: "Give your leafy friend a drink", icon: "♧", selected: activity === 1, complete: done.includes(1) },
+    { id: "window", label: "Watch the world outside", detail: "Slow down and enjoy the view", icon: "☀", selected: activity === 3, complete: done.includes(3) },
+  ] : [
+    { id: "cook", label: "Make something warm", detail: "Head to the stove", icon: "♨", selected: kitchenAction === "stove", complete: false },
+    { id: "wash", label: "Wash the dishes", detail: "A few bubbles and a fresh start", icon: "◌", selected: kitchenAction === "sink", complete: false },
+    { id: "snack", label: "Find a little snack", detail: "See what’s in the fridge", icon: "♡", selected: kitchenAction === "fridge", complete: false },
+    { id: "window", label: "Enjoy the sunshine", detail: "Take a moment by the window", icon: "☀", selected: activity === 3, complete: done.includes(3) },
+  ];
   const activityLabels = ["reading in the armchair", "watering the ivy", "lying on the bed", "looking out of the window"];
   return (
-    <main className="home-app" style={{"--character-sheet": `url("${base}/assets/caitlyn-poses.png")`, "--activity-sheet": `url("${base}/assets/caitlyn-activities.png")`, "--lifting-sprite": `url("${base}/assets/caitlyn-lifting-v3.png")`} as React.CSSProperties}>
+    <main className="home-app" style={{"--character-sheet": `url("${base}/assets/caitlyn-poses.png")`, "--activity-sheet": `url("${base}/assets/caitlyn-activities.png")`, "--lifting-sprite": `url("${base}/assets/caitlyn-lifting-v3.png")`, "--eating-sheet": `url("${base}/assets/caitlyn-eating.png")`} as React.CSSProperties}>
       <header className="topbar">
         <a className="brand" href={base + "/"} aria-label="Little Home home"><span className="brand-icon">⌂</span><span>little home<span className="brand-dot">✿</span></span></a>
         <div className="header-note">a little world, all your own</div>
@@ -195,8 +341,9 @@ export default function Home() {
       <div className="game-layout">
         <section className="game-card" aria-label="House exploration game">
           <div className="game-toolbar"><div className="room-title"><span className="tiny-dot" />{room === "bedroom" ? "The bedroom" : "The kitchen"}<span className="room-floor">{room === "bedroom" ? "UPSTAIRS" : "DOWNSTAIRS"}</span></div><button onClick={() => setHints(!hints)} className={hints ? "hint-button selected" : "hint-button"} aria-pressed={hints}>✧ <span>{hints ? "Hints on" : "Hints off"}</span></button></div>
-          <div className={`scene ${night ? "night" : ""} ${transition && transition.stage !== "center" ? "room-changing" : ""}`} aria-busy={!!transition} data-activity={activity ?? "none"} data-ivy-phase={ivyPhase} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); moveTo((e.clientX - r.left) / r.width * 100); }}>
+          <div className={`scene ${night ? "night" : ""} ${transition && transition.stage !== "center" ? "room-changing" : ""}`} aria-busy={!!transition} data-activity={activity ?? "none"} data-ivy-phase={ivyPhase} data-kitchen-action={kitchenAction ?? "none"} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); moveTo((e.clientX - r.left) / r.width * 100); }}>
             <Art name={room} className="room-background" />
+            {room === "kitchen" && <KitchenArtwork action={kitchenAction === "stove" && mealPhase !== "idle" ? null : kitchenAction} />}
             {room === "bedroom" && <>
               <div className="furniture lights"><Art name="lights" /></div><div className="furniture shelf"><Art name="shelf-clean" /></div>
               <div className={`ivy-plant ${ivyOnDesk ? "on-desk" : "on-shelf"} ivy-${ivyPhase}`} role="img" aria-label={`Ivy ${ivyPhase === "return" ? "being lifted back to the shelf" : ivyPhase === "lower" ? "being carried down" : ivyOnDesk ? "on the bedside table" : "on the shelf"}`}><Art name="ivy-pot" /></div><div className="furniture rug"><Art name="rug" /></div><div className="furniture chair"><Art name="chair" /></div><div className="furniture nightstand"><Art name="nightstand" /></div><div className="furniture bed"><Art name="bed" /></div><div className="furniture candle"><Art name="candle" /></div><button className="furniture lamp" aria-label="Turn bedside lamp on or off" onClick={(e) => {e.stopPropagation(); setNight(!night); setMessage(night ? "Let the sunshine in!" : "A soft glow for a cozy evening.");}}><Art name="lamp" /></button>
@@ -206,8 +353,18 @@ export default function Home() {
               <button className="object-target window-target" aria-label="Gaze out of the bedroom window" onClick={(e) => { e.stopPropagation(); interact(spots[3]); }} />
               {spots.map((s, i) => <button key={s.name} data-task={s.task} className={`hotspot ${hints ? "visible" : ""} ${done.includes(i) ? "complete" : ""}`} style={{left: `${s.task === 1 && ivyOnDesk ? 55 : s.x}%`, top: `${s.task === 1 && ivyOnDesk ? 44 : s.y}%`}} onClick={(e) => { e.stopPropagation(); interact(s); }} aria-label={s.name}><span>{done.includes(i) ? "✓" : "+"}</span><span className="spot-label">{s.name}</span></button>)}
             </>}
+            {room === "kitchen" && <>
+              {(Object.keys(kitchenActions) as KitchenAction[]).map((action) => {
+                const item = kitchenActions[action];
+                return <div key={action}>
+                  <button className={`object-target kitchen-target kitchen-target-${action}`} aria-label={item.label} onClick={(e) => { e.stopPropagation(); interactKitchen(action); }} />
+                  <button className={`hotspot kitchen-hint-${action} ${hints && kitchenAction !== action ? "visible" : ""}`} style={{left:`${item.x}%`,top:`${item.y}%`}} aria-label={`${item.label} hint`} onClick={(e) => { e.stopPropagation(); interactKitchen(action); }}><span>+</span><span className="spot-label">{item.label}</span></button>
+                </div>;
+              })}
+            </>}
             {room === "kitchen" && <button className={`hotspot ${hints ? "visible" : ""}`} style={{left:"79%",top:"30%"}} aria-label="Enjoy the sunshine" onClick={(e) => {e.stopPropagation(); interact(spots[3]);}}><span>+</span><span className="spot-label">Enjoy the sunshine</span></button>}
-            <div ref={characterRef} className={`character ${walking ? "walking" : "idle"} facing-${facing} ${activity !== null ? `activity activity-${activity}` : ""} ${room === "kitchen" ? "in-kitchen" : ""} ivy-actor-${ivyPhase}`} data-facing={activity === 3 ? "back" : walking ? facing : "front"} data-activity={activity === null ? "none" : activityLabels[activity]} style={{left:`${position}%`}}><div className="character-pose"><div className="character-sprite" role="img" aria-label={`Caitlyn ${activity === 1 && ivyPhase !== "water" ? `${ivyPhase === "reach" ? "reaching for" : ivyPhase === "lower" ? "lowering" : ivyPhase === "pickup" ? "picking up" : ivyPhase === "return" || ivyPhase === "settle" ? "returning" : "placing"} the ivy` : activity !== null ? activityLabels[activity] : walking ? `walking ${facing}` : "standing"}`} /></div><span className="character-shadow" />{activity === 2 && <span className="sleep-bubbles" aria-hidden="true">z<span>z</span><span>z</span></span>}{activity === 1 && ivyPhase === "water" && <span className="water-drops" aria-hidden="true">⋮</span>}</div>
+            <div ref={characterRef} className={`character ${walking ? "walking" : "idle"} facing-${facing} ${activity !== null ? `activity activity-${activity}` : ""} ${room === "kitchen" ? "in-kitchen" : ""} ivy-actor-${ivyPhase} ${kitchenAction ? `using-${kitchenAction}` : ""} ${mealPhase !== "idle" ? `meal-${mealPhase}` : ""}`} data-facing={mealPhase !== "idle" ? "front" : kitchenAction && kitchenAction !== "fridge" ? "back" : activity === 3 ? "back" : walking ? facing : "front"} data-activity={activity === null ? "none" : activityLabels[activity]} style={{left:`${position}%`}}><div className="character-pose"><div className="character-sprite" role="img" aria-label={`Caitlyn ${mealPhase === "eat" ? "eating a toasted sandwich facing the camera" : mealPhase === "turn" ? "turning to face the camera" : kitchenAction ? kitchenActions[kitchenAction].label.toLowerCase() : activity === 1 && ivyPhase !== "water" ? `${ivyPhase === "reach" ? "reaching for" : ivyPhase === "lower" ? "lowering" : ivyPhase === "pickup" ? "picking up" : ivyPhase === "return" || ivyPhase === "settle" ? "returning" : "placing"} the ivy` : activity !== null ? activityLabels[activity] : walking ? `walking ${facing}` : "standing"}`} /></div><span className="character-shadow" />{activity === 2 && <span className="sleep-bubbles" aria-hidden="true">z<span>z</span><span>z</span></span>}{activity === 1 && ivyPhase === "water" && <span className="water-drops" aria-hidden="true">⋮</span>}</div>
+            {kitchenAction && <button className="finish-activity" disabled={mealPhase === "turn"} onClick={(e) => { e.stopPropagation(); finishCurrentActivity(); }}>{mealPhase === "turn" ? "Turning around…" : mealPhase === "eat" ? "Finish eating" : kitchenAction === "fridge" ? "Close fridge" : kitchenAction === "stove" ? "Ready to eat" : kitchenReady ? "All done" : "Finish up"} ↗</button>}
             {activity !== null && (activity !== 1 || ivyPhase === "water") && <button className="finish-activity" onClick={(e) => { e.stopPropagation();
               if (activity === 1) {
                 setDone((d) => d.includes(1) ? d : [...d, 1]);
@@ -219,23 +376,46 @@ export default function Home() {
             <div className="scene-location">⌂ &nbsp; CAITLYN’S HOME</div><button className="next-room" onClick={(e) => {e.stopPropagation(); changeRoom(room === "bedroom" ? "kitchen" : "bedroom");}}>{room === "bedroom" ? "Kitchen" : "Bedroom"} <span>→</span></button>
           </div>
           <div className="dialogue"><div className="portrait"><div className="portrait-sprite" /></div><div className="dialogue-copy"><div className="speaker">CAITLYN <span>{active ? "a little moment of joy" : "feeling right at home"}</span></div><p aria-live="polite">{message}</p></div><span className="dialogue-flower">✿</span></div>
+          <section className="dialogue-choices" aria-labelledby="choices-heading">
+            <div className="choices-heading"><div><span className="eyebrow">YOU CHOOSE THE NEXT LITTLE MOMENT</span><h2 id="choices-heading">{transition ? "A new room, a new little story…" : walking ? "On my way… what’s next?" : "What should we do?"}</h2></div><span className="choices-flower" aria-hidden="true">✿</span></div>
+            <div className="choices-grid">
+              {dialogueChoices.map((choice, index) => <button key={`${room}-${choice.id}`} disabled={!!transition} aria-pressed={choice.selected} className={`choice-card ${choice.selected ? "chosen" : ""}`} onClick={() => {
+                  if (choice.id === "read") interact(spots[0]);
+                  else if (choice.id === "rest") interact(spots[2]);
+                  else if (choice.id === "plant") interact(spots[1]);
+                  else if (choice.id === "window") interact(spots[3]);
+                  else if (choice.id === "cook") interactKitchen("stove");
+                  else if (choice.id === "wash") interactKitchen("sink");
+                  else if (choice.id === "snack") interactKitchen("fridge");
+                }}>
+                <span className="choice-number">{choice.selected ? "✓" : index + 1}</span><span className="choice-copy"><span className="choice-title">{choice.label}</span><span className="choice-detail">{choice.selected ? "Doing this now" : choice.detail}</span></span><span className="choice-icon" aria-hidden="true">{choice.icon}</span>
+              </button>)}
+            </div>
+            <div className="choice-followups">
+              {(activity !== null || kitchenAction) && <button className="choice-finish" disabled={!!transition || mealPhase === "turn" || (activity === 1 && ivyPhase !== "water")} onClick={finishCurrentActivity}>{mealPhase === "turn" ? "Turning around…" : mealPhase === "eat" ? "Finish eating" : kitchenAction === "stove" ? "Ready to eat" : activity === 1 && ivyPhase !== "water" ? "Taking care of the ivy…" : activity === 2 ? "Wake up and do something else" : kitchenAction === "fridge" ? "Close the fridge" : "Finish this little moment"} <span aria-hidden="true">↗</span></button>}
+              <button className="choice-room" disabled={!!transition} onClick={() => changeRoom(room === "bedroom" ? "kitchen" : "bedroom")}>{room === "bedroom" ? "Let’s explore the kitchen" : "Let’s head back to the bedroom"} <span aria-hidden="true">→</span></button>
+            </div>
+          </section>
           <div className="game-footer"><span><span className="mouse-icon">↖</span> Click or tap to walk · Select <b>+</b> to interact</span><span className="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> to move</span></div>
         </section>
         <aside className="sidebar">
           <section className="rooms-panel"><div className="eyebrow">YOUR LITTLE WORLD</div><h2>Room to roam</h2><p>Every room has a little story.</p><div className="room-list">{(["bedroom", "kitchen"] as Room[]).map((r) => <button key={r} className={`room-option ${room === r ? "current" : ""}`} onClick={() => changeRoom(r)}><span className={`room-illustration ${r}`}>{r === "bedroom" ? "☾" : "♧"}</span><span>{r === "bedroom" ? "Bedroom" : "Kitchen"}<small>{r === "bedroom" ? "Your cozy corner" : "A little sunshine"}</small></span><span className="room-arrow">{room === r ? "●" : "→"}</span></button>)}</div></section>
-          <section className="moments-panel"><div className="moments-title"><span className="eyebrow">LITTLE MOMENTS</span><span>{done.length}/4</span></div><h2>A little self-care</h2><p>No rush. Just a few nice things.</p><div className="progress-track"><span style={{width:`${done.length / 4 * 100}%`}} /></div><ul>{tasks.map((t,i) => <li key={t} className={done.includes(i) ? "finished" : ""}><span className="task-check">{done.includes(i) ? "✓" : ""}</span>{t}</li>)}</ul><div className="gentle-note"><span>✧</span>{done.length === 4 ? "A lovely day, made by you. All little moments found!" : "The little things make a lovely day."}</div></section>
+          <section className="moments-panel"><div className="moments-title"><span className="eyebrow">LITTLE MOMENTS</span><span>{done.length}/4</span></div><h2>A little self-care</h2><p>No rush. Just a few nice things.</p><p className="moments-reset">Resets in <span>{Math.floor(secondsUntilReset / 60)}:{String(secondsUntilReset % 60).padStart(2, "0")}</span></p><div className="progress-track"><span style={{width:`${done.length / 4 * 100}%`}} /></div><ul>{tasks.map((t,i) => <li key={t} className={done.includes(i) ? "finished" : ""}><span className="task-check">{done.includes(i) ? "✓" : ""}</span>{t}</li>)}</ul><div className="gentle-note"><span>✧</span>{done.length === 4 ? "A lovely day, made by you. All little moments found!" : "The little things make a lovely day."}</div></section>
           <div className="sidebar-bottom"><span>❀</span><p>A soft place to land.<br />A little space to just be.</p></div>
         </aside>
       </div>
       <footer className="page-footer"><span>Made for taking it slow.</span><span>EXPLORE. INTERACT. FEEL AT HOME. <span>✿</span></span></footer>
-      {transition && transition.stage !== "center" && <div className={`room-transition ${transition.stage}`} role="status" aria-label={`Walking to the ${transition.next}`}>
+      <div className={`outside-view ${outsideView ? "is-visible" : ""}`} aria-hidden={!outsideView} role="img" aria-label="Caitlyn’s view outside: sunlight streaming through a green forest">
+        <Image src={`${base}/assets/outside-forest.jpg`} alt="Sunlight streaming through tall trees over a green forest floor" fill unoptimized loading="eager" sizes="100vw" onLoad={() => setOutsideLoaded(true)} />
+      </div>
+      {transition && transition.stage !== "center" && <div className={`room-transition ${transition.stage}`} role="status" aria-label={transition.stage === "reveal" ? `Caitlyn turning away and walking into the ${transition.next}` : `Walking to the ${transition.next}`}>
         <div className="transition-veil" />
         <div className="camera-character" onAnimationEnd={finishTransition} style={{"--start-x": `${transition.x}px`, "--start-y": `${transition.y}px`, "--actor-width": `${transition.width}px`, "--actor-height": `${transition.height}px`, "--camera-zoom": transition.zoom, "--face-y": `${transition.height * 0.30}px`} as React.CSSProperties}>
           <div className="camera-body"><div className="character-sprite" /></div>
         </div>
         <span className="transition-caption">Off to the {transition.next}…</span>
       </div>}
-      {help && <div className="modal-backdrop" onClick={() => setHelp(false)}><section className="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(e) => e.stopPropagation()}><button autoFocus className="close-help icon-button" onClick={() => setHelp(false)} aria-label="Close help">×</button><div className="eyebrow">WELCOME HOME</div><h2 id="help-title">Your own little world.</h2><p>Click or tap the floor to move Caitlyn. On a keyboard, use the left and right arrow keys or A and D.</p><p>Tap the furniture or + markers to discover activities. Caitlyn will walk over, then sit, rest, or water the plant. Click the floor or choose All done to finish. Visit the kitchen using the room buttons, and tap the bedside lamp for an evening glow.</p><p>Your little moments are saved on this device. There’s no timer—take your time.</p><button className="primary-button" onClick={() => setHelp(false)}>Make yourself at home →</button></section></div>}
+      {help && <div className="modal-backdrop" onClick={() => setHelp(false)}><section className="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(e) => e.stopPropagation()}><button autoFocus className="close-help icon-button" onClick={() => setHelp(false)} aria-label="Close help">×</button><div className="eyebrow">WELCOME HOME</div><h2 id="help-title">Your own little world.</h2><p>Click or tap the floor to move Caitlyn. On a keyboard, use the left and right arrow keys or A and D.</p><p>Choose what Caitlyn does next using the options under her dialogue, or tap the furniture and + markers. Caitlyn will walk over, then sit, rest, or water the plant. Click the floor or choose All done to finish. Visit the kitchen using the room buttons, and tap the bedside lamp for an evening glow.</p><p>Your little moments are saved on this device. There’s no timer—take your time.</p><button className="primary-button" onClick={() => setHelp(false)}>Make yourself at home →</button></section></div>}
     </main>
   );
 }
