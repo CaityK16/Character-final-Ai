@@ -28,3 +28,18 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## Saved game version — November 4, 2026
+
+Checkpoint: `a03b5a0eb3209c4d927fb14dcb2ea3aec8746d0d` on `main`, pushed to `origin/main` before this note was added. Use this commit to reference or restore this version of the game.
+
+- Responsive bedroom and kitchen game with directional character artwork and selectable activity choices.
+- Room transitions walk Caitlyn to the center, face the camera, and zoom toward her face; entering the next room turns her away and walks her into it.
+- Bedroom activities include reading, resting, watering the ivy, and looking outside. Ivy watering lowers the plant to the desk and returns it to the shelf, using the corrected foreground hand artwork.
+- Kitchen uses the Figma room artwork and supports stove, sink, and fridge interactions. After cooking, Caitlyn turns to face the camera and eats a toasted sandwich before returning to idle.
+- Looking outside in either room displays `public/assets/outside-forest.jpg` for two seconds.
+- Little Moments progress resets every five minutes and persists locally with its reset time.
+- Main implementation: `app/page.tsx`, `app/globals.css`, and `app/kitchen-artwork.tsx`. Character artwork notes are in `docs/character-activities.md`.
+- Validation at this checkpoint: lint, TypeScript checks, and `npx next build --webpack` passed; the cooking-to-eating sequence was visually checked in the browser.
+
+Preserve these behaviors when making further changes unless the user requests otherwise. This note documents a checkpoint; it does not freeze future development.
