@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Browser tests
+
+Run `npm run test:browser:setup` once to install Chromium, then `npm test` to run the 29 browser tests in a visible window. The test runner starts the app if needed and uses isolated test profiles.
+
+Use `npm run test:browser:bedroom`, `npm run test:browser:kitchen`, or `npm run test:browser:progress` for one group. `npm run test:browser:ui` opens the interactive runner; `npm run test:browser:report` opens the last HTML report. See [the test plan](docs/test-plan.md#rerunnable-playwright-suite) for coverage, results, and failure artifacts.

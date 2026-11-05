@@ -6,7 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npm run test:browser",
+    "test:browser": "playwright test --headed",
+    "test:browser:bedroom": "playwright test bedroom --headed",
+    "test:browser:kitchen": "playwright test kitchen --headed",
+    "test:browser:progress": "playwright test progress --headed",
+    "test:browser:ui": "playwright test --ui",
+    "test:browser:report": "playwright show-report",
+    "test:browser:setup": "playwright install chromium"
   },
   "dependencies": {
     "next": "16.4.3",
@@ -14,6 +22,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
