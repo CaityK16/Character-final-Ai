@@ -23,12 +23,17 @@ export async function seed(page: Page, value: unknown, raw = false) {
   }, { key: KEY, value, raw });
 }
 
-export async function room(page: Page, next: 'bedroom' | 'kitchen', entry: 'dialogue' | 'scene' | 'sidebar' = 'dialogue') {
-  const button = entry === 'dialogue' ? page.locator('.choice-room') : entry === 'scene' ? page.locator('.next-room') : page.locator('.room-option').filter({ hasText: next === 'bedroom' ? 'Bedroom' : 'Kitchen' });
-  await button.click();
-  await expect(page.locator('.room-title')).toContainText(next === 'bedroom' ? 'The bedroom' : 'The kitchen');
-  await expect(scene(page)).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('.room-transition')).toHaveCount(0);
+export async function room(page: Page, next: 'bedroom' | 'kitchen' | 'living-room', entry: 'dialogue' | 'scene' | 'sidebar' = 'dialogue') {
+  const label = next === 'living-room' ? 'Living room' : next === 'bedroom' ? 'Bedroom' : 'Kitchen';
+  const button = entry === 'dialogue' ? page.locator('.choice-room') : entry === 'scene' ? page.locator('.next-room') : page.locator('.room-option').filter({ hasText: label });
+  // Scene and dialogue buttons cycle through all three rooms.
+  for (let hop = 0; hop < 3; hop++) {
+    await button.click();
+    await expect(scene(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.room-transition')).toHaveCount(0);
+    if ((await page.locator('.room-title').innerText()).includes(`The ${label.toLowerCase()}`)) break;
+  }
+  await expect(page.locator('.room-title')).toContainText(`The ${label.toLowerCase()}`);
   await expect(page.locator('.choice-room')).toBeEnabled();
 }
 

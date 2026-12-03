@@ -12,7 +12,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     browserName: 'chromium',
-    headless: false,
+    headless: process.env.PLAYWRIGHT_HEADLESS === '1',
     viewport: { width: 1440, height: 1000 },
     launchOptions: { slowMo: 100 },
     actionTimeout: 10_000,

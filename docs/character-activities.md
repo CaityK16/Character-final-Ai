@@ -22,3 +22,19 @@ The foreground-hand correction uses `public/assets/caitlyn-lifting-v3.png`. Buil
 ## Eating after cooking
 
 `public/assets/caitlyn-eating.png` was created with the built-in image editor from the character guide. Prompt: two aligned front-facing full-body frames of the same character, first holding a toasted sandwich at chest level and second raising it to her mouth for a bite; hands in front, same clothes/identity, transparent background. Cooking now advances to a short turn, a five-second eating animation using those frames, then standing. Movement and room changes cancel the sequence cleanly.
+
+## Watching television
+
+`public/assets/caitlyn-sitting-back.png` is a transparent single pose generated from the existing directional character sheet: Caitlyn seated cross-legged, viewed directly from behind, with the same wavy brown hair, purple blouse, olive skirt. Her hands rest in front in her lap, hidden from the rear view. The seated skirt fully covers her folded legs and shoes, so only the back of the skirt is visible below her waist. When the living room TV activity begins, she sits at the center of the carpet facing the screen. Finishing, walking, choosing another activity, or changing rooms restores her normal pose.
+
+## Laptop on the living room sofa
+
+`public/assets/caitlyn-laptop.png` is a transparent seated three-quarter pose generated from the directional character sheet, with the same outfit and an open laptop resting on her lap. Clicking the green sofa, its hint, or “Unwind with your laptop” walks Caitlyn over before showing this pose on the sofa. Finishing, movement, another activity, or a room change clears the laptop pose.
+
+## Little dog companion
+
+The dog automatically follows Caitlyn whenever she is in the living room. `app/living-dog.tsx` follows her with a small trailing distance, turning and trotting in either direction. When she sits to watch TV or use her laptop, the dog walks over and sits beside her using `public/assets/dog-sitting.png`. Clicking the dog gives it attention without starting a run. Its animation frame is cancelled when leaving the room. Reduced motion disables the bounce.
+
+`public/assets/dog-awake.png` is the transparent right-facing puppy sprite generated from the room's sleeping black dog. `public/assets/living-room-empty-basket.png` removes the sleeping puppy; a clipped patch keeps the basket empty. The dog is displayed 30% larger than its initial companion version.
+
+A clickable tennis ball in the basket, or the “Play with your dog” choice, starts a brief four-leg run across the living room at a faster pace. Caitlyn holds the ball while running; it returns to the basket when the run finishes. Movement, another activity, or room navigation cancels the queued route immediately.
